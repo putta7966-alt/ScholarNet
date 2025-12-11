@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ScholarNet — Student / Researcher Directory</title>
+  <meta name="description" content="ScholarNet — search and browse student and researcher profiles. Single-file demo with search, filters and profile modal." />
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#ffffff; --muted:#6b7280; --accent:#2563eb; --glass: rgba(255,255,255,0.6);
+      --shadow: 0 6px 18px rgba(22,28,37,0.08);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,var(--bg),#ffffff);color:#0f172a}
+    .container{max-width:1100px;margin:36px auto;padding:20px}
+
+    header{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:grid;place-items:center;color:white;font-weight:700}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0;align-items:center}
+    .search{flex:1;min-width:220px}
+    .search input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #e6e9ef;background:var(--card);box-shadow:var(--shadow)}
+
+    .filters{display:flex;gap:8px;flex-wrap:wrap}
+    .tag{padding:8px 12px;border-radius:999px;border:1px solid #e6e9ef;background:transparent;font-size:13px;cursor:pointer}
+    .tag.active{background:var(--accent);color:white;border-color:transparent}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:18px}
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:flex-start}
+    .avatar{width:64px;height:64px;border-radius:10px;flex:0 0 64px;overflow:hidden;background:linear-gradient(180deg,#eef2ff,#f8fafc);display:grid;place-items:center;color:var(--accent);font-weight:700}
+    .meta{flex:1}
+    .name{font-weight:600;margin:0}
+    .role{font-size:13px;color:var(--muted);margin-top:4px}
+    .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .chip{font-size:12px;padding:6px 8px;border-radius:8px;border:1px solid #eef2ff;background:transparent}
+
+    .actions{display:flex;gap:8px;margin-top:12px}
+    button{cursor:pointer}
+    .btn{padding:8px 10px;border-radius:8px;border:1px solid transparent;background:var(--accent);color:white;font-weight:600}
+    .btn.ghost{background:transparent;color:var(--accent);border-color:#e6eefc}
+
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(3,7,18,0.45);display:none;align-items:center;justify-content:center;padding:28px}
+    .modal{max-width:760px;width:100%;background:var(--card);border-radius:12px;padding:20px;box-shadow:0 24px 60px rgba(3,7,18,0.3)}
+    .modal .header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .modal .content{display:grid;grid-template-columns:160px 1fr;gap:18px;margin-top:14px}
+    .profile-list{margin-top:18px}
+
+    footer{margin-top:28px;color:var(--muted);font-size:13px}
+
+    @media (max-width:640px){
+      .modal .content{grid-template-columns:1fr}
+      .avatar{width:72px;height:72px}
+    }
+
+    /* small helpers */
+    .muted{color:var(--muted)}
+    .center{display:grid;place-items:center}
+    .hidden{display:none}
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">SN</div>
+        <div>
+          <h1>ScholarNet</h1>
+          <p class="lead">Browse and connect with students & researchers — search, filter and view detailed profiles.</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="controls" role="region" aria-label="search and filters">
+      <div class="search" aria-hidden="false">
+        <input id="q" type="search" placeholder="Search by name, university, topic or skill — e.g. "data science"" aria-label="Search profiles" />
+      </div>
+
+      <div class="filters" id="filterRow" aria-hidden="false">
+        <!-- tags injected here -->
+      </div>
+
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <button id="exportBtn" class="btn ghost" title="Export shown profiles as CSV">Export</button>
+        <button id="clearBtn" class="btn">Clear</button>
+      </div>
+    </div>
+
+    <main>
+      <div id="grid" class="grid" aria-live="polite"></div>
+      <div id="empty" class="center hidden"><div style="text-align:center;color:var(--muted)"><p style="font-weight:600">No profiles found</p><p class="muted">Try different keywords or filters</p></div></div>
+    </main>
+
+    <footer>Built as a single-file demo • Data is mock/sample only.</footer>
+  </div>
+
+  <!-- Modal -->
+  <div id="backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal" role="document">
+      <div class="header">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div id="mAvatar" class="avatar" style="width:72px;height:72px;border-radius:10px;font-size:20px"></div>
+          <div>
+            <div id="mName" style="font-weight:700;font-size:18px"></div>
+            <div id="mRole" class="muted" style="font-size:13px"></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="favBtn" class="btn ghost" aria-pressed="false">☆ Favorite</button>
+          <button id="closeBtn" class="btn">Close</button>
+        </div>
+      </div>
+      <div class="content">
+        <div>
+          <div id="mInstitution" class="muted" style="font-size:13px"></div>
+          <div id="mLocation" class="muted" style="font-size:13px;margin-top:6px"></div>
+          <div style="margin-top:12px">
+            <strong>Skills</strong>
+            <div id="mSkills" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"></div>
+          </div>
+        </div>
+        <div>
+          <strong>About</strong>
+          <p id="mBio" class="muted" style="margin-top:8px"></p>
+
+          <div class="profile-list">
+            <strong>Research / Projects</strong>
+            <ul id="mProjects"></ul>
+          </div>
+
+          <div style="margin-top:12px">
+            <a id="mEmail" href="#" class="muted">Contact via email</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Sample data — replace or extend with real data or a backend.
+    const profiles = [
+      {id:1, name:'Ananya Rao', role:'PhD Candidate — Computer Vision', institution:'IIT Madras', location:'Chennai, India', skills:['Computer Vision','Deep Learning','Python'], tags:['PhD','Computer Vision'], bio:'Researching robust object detection in low-light conditions. Focus on explainability and dataset curation.', email:'ananya.rao@example.com', projects:['Low-light Object Detection (ICASSP 2024)','Explainable Visual Models']},
+      {id:2, name:'Rohit Kumar', role:'M.Tech — Data Science', institution:'NIT Trichy', location:'Tiruchirappalli, India', skills:['NLP','Transformer Models','TensorFlow'], tags:['Masters','NLP'], bio:'Working on efficient transformer architectures for multi-lingual summarization.', email:'rohit.k@example.com', projects:['MultiLingualSum','EfficientTransformer']},
+      {id:3, name:'Maya Singh', role:'Undergraduate — Electronics', institution:'BITS Pilani', location:'Pilani, India', skills:['Embedded Systems','C/C++','FPGA'], tags:['UG','Embedded'], bio:'Building low-cost sensing platforms for agricultural monitoring.', email:'maya.singh@example.com', projects:['SoilSense','LoRa Sensor Network']},
+      {id:4, name:'Carlos Mendes', role:'Visiting Researcher — Bioinformatics', institution:'University of Lisbon', location:'Lisbon, Portugal', skills:['Genomics','R','Python'], tags:['Research','Bioinformatics'], bio:'Interested in genomics pipelines and reproducible analysis.', email:'c.mendes@example.com', projects:['GenomePipelines','PhyloViz']},
+      {id:5, name:'Priya Sharma', role:'PhD Candidate — Human-Computer Interaction', institution:'IIIT Hyderabad', location:'Hyderabad, India', skills:['HCI','User Studies','Prototyping'], tags:['PhD','HCI'], bio:'Exploring inclusive interfaces for seniors.', email:'priya.sharma@example.com', projects:['SeniorUX','AccessibleUI']}
+    ];
+
+    // app state
+    let activeTags = new Set();
+    let shown = [...profiles];
+    const grid = document.getElementById('grid');
+    const filterRow = document.getElementById('filterRow');
+    const q = document.getElementById('q');
+    const empty = document.getElementById('empty');
+
+    function uniqueTags(data){
+      const s = new Set();
+      data.forEach(p=>p.tags.forEach(t=>s.add(t)));
+      return [...s].sort();
+    }
+
+    function renderFilters(){
+      const tags = uniqueTags(profiles);
+      filterRow.innerHTML = '';
+      tags.forEach(t=>{
+        const btn = document.createElement('button');
+        btn.className = 'tag';
+        btn.textContent = t;
+        btn.onclick = ()=>{ toggleTag(t, btn) };
+        filterRow.appendChild(btn);
+      })
+    }
+
+    function toggleTag(tag, btn){
+      if(activeTags.has(tag)){ activeTags.delete(tag); btn.classList.remove('active'); }
+      else{ activeTags.add(tag); btn.classList.add('active'); }
+      applyFilters();
+    }
+
+    function matchesQuery(p, qstr){
+      if(!qstr) return true;
+      const s = qstr.toLowerCase();
+      return [p.name,p.role,p.institution,p.location,(p.skills||[]).join(' '),(p.tags||[]).join(' '),p.bio].join(' ').toLowerCase().includes(s);
+    }
+
+    function applyFilters(){
+      const term = q.value.trim();
+      shown = profiles.filter(p=>{
+        if(activeTags.size>0){
+          const has = p.tags.some(t=>activeTags.has(t));
+          if(!has) return false;
+        }
+        return matchesQuery(p, term);
+      });
+      renderGrid();
+    }
+
+    function avatarLetters(name){
+      return name.split(' ').map(s=>s[0]).slice(0,2).join('').toUpperCase();
+    }
+
+    function renderGrid(){
+      grid.innerHTML = '';
+      if(shown.length===0){ empty.classList.remove('hidden'); } else { empty.classList.add('hidden'); }
+      shown.forEach(p=>{
+        const el = document.createElement('article'); el.className='card';
+        const a = document.createElement('div'); a.className='avatar'; a.textContent = avatarLetters(p.name);
+        const meta = document.createElement('div'); meta.className='meta';
+        const n = document.createElement('div'); n.className='name'; n.textContent = p.name;
+        const r = document.createElement('div'); r.className='role'; r.textContent = p.role;
+        const b = document.createElement('div'); b.className='badges';
+        (p.skills||[]).slice(0,3).forEach(s=>{ const c=document.createElement('span'); c.className='chip'; c.textContent=s; b.appendChild(c); });
+        const actions = document.createElement('div'); actions.className='actions';
+        const viewBtn = document.createElement('button'); viewBtn.className='btn ghost'; viewBtn.textContent='View';
+        viewBtn.onclick = ()=> openModal(p);
+        const emailBtn = document.createElement('a'); emailBtn.className='btn ghost'; emailBtn.textContent='Email';
+        emailBtn.href = `mailto:${p.email}`;
+        actions.appendChild(viewBtn); actions.appendChild(emailBtn);
+        meta.appendChild(n); meta.appendChild(r); meta.appendChild(b); meta.appendChild(actions);
+        el.appendChild(a); el.appendChild(meta);
+        grid.appendChild(el);
+      });
+    }
+
+    // Modal logic
+    const backdrop = document.getElementById('backdrop');
+    const mName = document.getElementById('mName');
+    const mRole = document.getElementById('mRole');
+    const mAvatar = document.getElementById('mAvatar');
+    const mInstitution = document.getElementById('mInstitution');
+    const mLocation = document.getElementById('mLocation');
+    const mSkills = document.getElementById('mSkills');
+    const mBio = document.getElementById('mBio');
+    const mProjects = document.getElementById('mProjects');
+    const mEmail = document.getElementById('mEmail');
+    const closeBtn = document.getElementById('closeBtn');
+    const favBtn = document.getElementById('favBtn');
+
+    let currentId = null;
+    const favorites = new Set(JSON.parse(localStorage.getItem('sn:favs') || '[]'));
+
+    function openModal(profile){
+      currentId = profile.id;
+      mName.textContent = profile.name;
+      mRole.textContent = profile.role;
+      mAvatar.textContent = avatarLetters(profile.name);
+      mInstitution.textContent = profile.institution;
+      mLocation.textContent = profile.location;
+      mBio.textContent = profile.bio;
+      mSkills.innerHTML = '';
+      (profile.skills||[]).forEach(s=>{ const sp=document.createElement('span'); sp.className='chip'; sp.textContent=s; mSkills.appendChild(sp); });
+      mProjects.innerHTML = '';
+      (profile.projects||[]).forEach(pr=>{ const li=document.createElement('li'); li.textContent=pr; mProjects.appendChild(li); });
+      mEmail.href = `mailto:${profile.email}`;
+      mEmail.textContent = `Email: ${profile.email}`;
+      favBtn.setAttribute('aria-pressed', favorites.has(profile.id));
+      favBtn.textContent = favorites.has(profile.id)?'★ Favorited':'☆ Favorite';
+      showBackdrop(true);
+    }
+
+    function showBackdrop(s){
+      backdrop.style.display = s? 'flex':'none';
+      backdrop.setAttribute('aria-hidden', s? 'false':'true');
+    }
+
+    closeBtn.addEventListener('click', ()=> showBackdrop(false));
+    backdrop.addEventListener('click',(e)=>{ if(e.target===backdrop) showBackdrop(false); });
+
+    favBtn.addEventListener('click', ()=>{
+      if(currentId==null) return;
+      if(favorites.has(currentId)){ favorites.delete(currentId); }
+      else{ favorites.add(currentId); }
+      localStorage.setItem('sn:favs', JSON.stringify([...favorites]));
+      favBtn.setAttribute('aria-pressed', favorites.has(currentId));
+      favBtn.textContent = favorites.has(currentId)?'★ Favorited':'☆ Favorite';
+    });
+
+    // search / input handlers
+    q.addEventListener('input', ()=> applyFilters());
+    document.getElementById('clearBtn').addEventListener('click', ()=>{ q.value=''; activeTags.clear(); Array.from(filterRow.children).forEach(b=>b.classList.remove('active')); applyFilters(); });
+
+    // Export shown as CSV (simple)
+    document.getElementById('exportBtn').addEventListener('click', ()=>{
+      const toExport = shown.map(p=>({Name:p.name,Role:p.role,Institution:p.institution,Location:p.location,Email:p.email,Skills:(p.skills||[]).join('; ')}));
+      const csv = [Object.keys(toExport[0]||{}).join(',')].concat(toExport.map(r=>Object.values(r).map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))).join('\n');
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'scholarnet-profiles.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // initial render
+    renderFilters();
+    applyFilters();
+
+    // small accessibility: trap focus in modal when opened (simple)
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='Escape' && backdrop.style.display==='flex') showBackdrop(false);
+    });
+
+    // expose a small API for demos / testing
+    window.SN = { profiles, applyFilters, openModal };
+
+  </script>
+</body>
+</html>
